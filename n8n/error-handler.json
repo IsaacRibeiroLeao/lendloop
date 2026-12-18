@@ -1,0 +1,47 @@
+{
+  "name": "LendLoop - Error handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e1",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Failures are never silent. Replace the console line with Slack/email to the on-call person.\nconst e = $input.first().json;\nconsole.error(`[lendloop] workflow failed: ${e.workflow?.name} at node ${e.execution?.lastNodeExecuted}: ${e.execution?.error?.message}`);\nreturn [{ json: { alerted: true } }];"
+      },
+      "id": "e2",
+      "name": "Alert (replace with Slack/email)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Alert (replace with Slack/email)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

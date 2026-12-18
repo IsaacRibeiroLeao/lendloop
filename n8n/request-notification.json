@@ -1,0 +1,104 @@
+{
+  "name": "LendLoop - Loan event notification",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop-loan-events",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "n1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "lendloop-loan-events"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Verify HMAC-SHA256 signature sent by Convex: hex(HMAC(secret, `${timestamp}.${body}`)).\n// Convex sends compact JSON; re-stringifying the parsed body reproduces the same bytes.\nconst crypto = require('crypto');\nconst secret = $env.AUTOMATION_SHARED_SECRET;\nif (!secret) throw new Error('AUTOMATION_SHARED_SECRET is not set in n8n');\nconst headers = $input.first().json.headers;\nconst body = $input.first().json.body;\nconst ts = headers['x-lendloop-timestamp'];\nconst sig = headers['x-lendloop-signature'] || '';\nif (!ts || Math.abs(Date.now() - Number(ts)) > 5 * 60 * 1000) throw new Error('Stale or missing timestamp');\nconst expected = crypto.createHmac('sha256', secret).update(`${ts}.${JSON.stringify(body)}`).digest('hex');\nconst a = Buffer.from(expected), b = Buffer.from(sig);\nif (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw new Error('Invalid signature');\nreturn [{ json: body }];"
+      },
+      "id": "n2",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Data minimization: only use the fields needed for the message.\nconst e = $input.first().json;\nconst verbs = {\n  requested: `Someone asked to borrow your \"${e.toolName}\" (${e.startDate} to ${e.endDate}). Open LendLoop to approve or decline.`,\n  approved: `Your request for \"${e.toolName}\" (${e.startDate} to ${e.endDate}) was approved.`,\n  declined: `Your request for \"${e.toolName}\" (${e.startDate} to ${e.endDate}) was declined.`,\n  returned: `\"${e.toolName}\" was marked as returned. Thanks!`,\n};\nreturn [{ json: { eventId: e.eventId, to: e.recipientEmail, text: verbs[e.type] || 'Loan updated.' } }];"
+      },
+      "id": "n3",
+      "name": "Build message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// MOCK CHANNEL: logs the notification. Replace this node with Send Email / Slack / Discord.\n// Log only the event id, never the full message or address, to keep logs free of personal data.\nconst m = $input.first().json;\nconsole.log(`[lendloop] notification ${m.eventId} queued for delivery`);\nreturn [{ json: { delivered: true, eventId: m.eventId } }];"
+      },
+      "id": "n4",
+      "name": "Deliver (mock, replace with email/Slack)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Build message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build message": {
+      "main": [
+        [
+          {
+            "node": "Deliver (mock, replace with email/Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {}
+}

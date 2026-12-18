@@ -1,0 +1,15 @@
+# Local n8n for LendLoop. Secrets come from a .env file next to this file (see .env.example), never from this file.
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=UTC
+      - N8N_SECURE_COOKIE=false            # local http only; remove behind HTTPS
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto  # Code nodes may use node:crypto for HMAC
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false  # lets workflows read the two variables below
+      - AUTOMATION_SHARED_SECRET=${AUTOMATION_SHARED_SECRET}
+      - CONVEX_SITE_URL=${CONVEX_SITE_URL}
+    volumes:
+      - ./n8n/data:/home/node/.n8n
